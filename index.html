@@ -40,7 +40,7 @@ textarea{min-height:90px}
 <div id="app" hidden>
   <div class="card"><div id="rows"></div><p class="total">合計 <span id="total"></span>円（<span id="count"></span>件）</p></div>
   <div class="card">
-    <label for="free"><b>そのほか伝えたいこと</b>（足りない日、金額のことなど。なければ空のままで大丈夫です）</label>
+    <label for="free"><b>そのほか伝えたいこと</b>（明細にない日のことなど。なければ空のままで大丈夫です）</label>
     <textarea id="free" maxlength="600" placeholder="例：12/7にも現場がありました（会場：○○）"></textarea>
   </div>
   <div class="card">
@@ -71,9 +71,10 @@ function draw() {
       st = (r.stations && r.stations.length ? '<div class="st">' + r.stations.map(function (s) { return '<button type="button" data-i="' + i + '" data-st="' + esc(s) + '"' + (c.station === s ? ' class="on"' : '') + '>' + esc(s) + '</button>'; }).join('') + '</div>' : '') +
         '<input type="text" data-i="' + i + '" data-f="station" maxlength="20" placeholder="駅名（例：水道橋）" value="' + esc(c.station) + '">';
     }
-    return '<div class="row' + (c.kind !== 'keep' ? ' changed' : '') + '"><span class="amt">' + (r.amount === null ? '—' : yen(r.amount) + '円') + '</span><span class="d">' + esc(r.d) + '</span>　' + esc(r.title) + mark +
+    return '<div class="row' + (c.kind !== 'keep' || c.note.trim() ? ' changed' : '') + '"><span class="amt">' + (r.amount === null ? '—' : yen(r.amount) + '円') + '</span><span class="d">' + esc(r.d) + '</span>　' + esc(r.title) + mark +
       (r.venue ? '<div class="r">会場：' + esc(r.venue) + '</div>' : '') + '<div class="r">' + esc(r.route) + '</div>' +
-      '<select data-i="' + i + '" data-f="kind" aria-label="' + esc(r.d) + ' の確認">' + opts + '</select>' + st + '</div>';
+      '<select data-i="' + i + '" data-f="kind" aria-label="' + esc(r.d) + ' の確認">' + opts + '</select>' + st +
+      '<input type="text" data-i="' + i + '" data-f="note" maxlength="100" aria-label="' + esc(r.d) + ' について自由に書く" placeholder="この行について自由に書く（任意）" value="' + esc(c.note) + '"></div>';
   }).join('');
   data.rows.forEach(function (r, i) { document.querySelector('select[data-i="' + i + '"]').value = choice[i].kind; });
   var total = 0; data.rows.forEach(function (r) { if (r.amount !== null) total += Number(r.amount); });
@@ -87,7 +88,8 @@ function lines() {
     if (c.kind === 'station') { var s = c.station.trim().replace(/駅$/, ''); if (!s) bad = r.d + ' の駅名を入れてください'; else out.push(r.d + 'は' + s + '駅'); }
     else if (c.kind === 'home') out.push(r.d + 'は自宅作業');
     else if (c.kind === 'delete') out.push(r.d + 'を削除');
-    else if (r.mark === 'miss') bad = r.d + ' は未入力です。駅を入れるか、自宅作業・行っていないを選んでください';
+    else if (r.mark === 'miss' && !c.note.trim()) bad = r.d + ' は未入力です。駅を入れるか、自宅作業・行っていないを選ぶか、自由に書いてください';
+    if (c.note.trim()) out.push(r.d + ' ' + c.note.trim().replace(/\s+/g, ' '));
   });
   var free = $('free').value.trim();
   if (free) free.split(/\n+/).forEach(function (x) { if (x.trim()) out.push(x.trim()); });
@@ -106,6 +108,7 @@ document.addEventListener('change', function (e) {
 document.addEventListener('input', function (e) {
   var t = e.target;
   if (t.dataset.f === 'station') { choice[t.dataset.i].station = t.value; status(); }
+  if (t.dataset.f === 'note') { choice[t.dataset.i].note = t.value; t.closest('.row').classList.toggle('changed', choice[t.dataset.i].kind !== 'keep' || !!t.value.trim()); status(); }
   if (t.id === 'free') status();
 });
 document.addEventListener('click', function (e) {
@@ -127,8 +130,8 @@ $('send').onclick = function () {
 if (!/^[0-9a-f]{32}$/.test(code)) fail('メールに書いてあるリンクをそのまま開いてください。');
 else fetch(API + '?what=statement&code=' + code).then(function (r) { return r.json(); }).then(function (j) {
   if (!j.ok) return fail('この確認は受付が終わっているか、リンクが古くなっています。新しいメールが届いていれば、そちらのリンクを開いてください。');
-  data = j.data; choice = data.rows.map(function () { return { kind: 'keep', station: '' }; });
-  $('lead').textContent = data.name + 'さん　' + data.label + '。1行ずつ確認して、ちがう所だけ選び直してください。' + (data.deadline ? '（' + data.deadline + 'まで）' : '');
+  data = j.data; choice = data.rows.map(function () { return { kind: 'keep', station: '', note: '' }; });
+  $('lead').textContent = data.name + 'さん　' + data.label + '。1行ずつ確認して、ちがう所だけ選び直すか、その行の下に自由に書いてください。' + (data.deadline ? '（' + data.deadline + 'まで）' : '');
   $('app').hidden = false; draw();
 }).catch(function () { fail('読み込めませんでした。電波のよい所で、もう一度開いてください。'); });
 </script>
