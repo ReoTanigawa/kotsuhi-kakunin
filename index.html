@@ -64,10 +64,11 @@ function draw() {
     var c = choice[i];
     var mark = r.mark === 'miss' ? '<span class="mark miss">未入力：現場の駅を教えてください</span>' : r.mark === 'guess' ? '<span class="mark">駅は予想です</span>' : '';
     var opts = '<option value="keep">' + (r.mark === 'miss' ? '（選んでください）' : 'このままでOK') + '</option>' +
-      (r.site ? '<option value="station">現場で使った駅がちがう／駅を入れる</option>' : '') +
+      (r.site ? '<option value="station">' + (r.home_first ? '会社から直接行った（駅を選ぶ）' : '現場で使った駅がちがう／駅を入れる') + '</option>' : '') +
+      (r.home_first ? '<option value="homefirst">いったん帰宅してから出た（駅を選ぶ）</option>' : '') +
       '<option value="home">自宅で作業した（交通費なし）</option><option value="delete">この日は行っていない（削除）</option>';
     var st = '';
-    if (c.kind === 'station') {
+    if (c.kind === 'station' || c.kind === 'homefirst') {
       st = (r.stations && r.stations.length ? '<div class="st">' + r.stations.map(function (s) { return '<button type="button" data-i="' + i + '" data-st="' + esc(s) + '"' + (c.station === s ? ' class="on"' : '') + '>' + esc(s) + '</button>'; }).join('') + '</div>' : '') +
         '<input type="text" data-i="' + i + '" data-f="station" maxlength="20" placeholder="駅名（例：水道橋）" value="' + esc(c.station) + '">';
     }
@@ -86,6 +87,7 @@ function lines() {
   data.rows.forEach(function (r, i) {
     var c = choice[i];
     if (c.kind === 'station') { var s = c.station.trim().replace(/駅$/, ''); if (!s) bad = r.d + ' の駅名を入れてください'; else out.push(r.d + 'は' + s + '駅'); }
+    else if (c.kind === 'homefirst') { var h = c.station.trim().replace(/駅$/, ''); if (!h) bad = r.d + ' の駅名を入れてください'; else out.push(r.d + 'は帰宅してから' + h + '駅'); }
     else if (c.kind === 'home') out.push(r.d + 'は自宅作業');
     else if (c.kind === 'delete') out.push(r.d + 'を削除');
     else if (r.mark === 'miss' && !c.note.trim()) bad = r.d + ' は未入力です。駅を入れるか、自宅作業・行っていないを選ぶか、自由に書いてください';
